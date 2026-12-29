@@ -35,9 +35,21 @@ config/limits.json  hard limits + thresholds (ceilings enforced in code)
 scripts/            run_paper, nightly_review, approve, clear_escalation, killswitch
 ```
 
+## Regime desk (second system, paper-only)
+A separate three-loop desk under the rules in [`CLAUDE.md`](CLAUDE.md). It does not import `hive_trader`.
+```
+radar/regime_radar.py        Loop 1: Claude labels the regime; unclear answers become MACRO_EVENT_RISK
+validation/walk_forward.py   purged walk-forward, mandatory embargo, 2x cost stress, correlation gate
+shadow/shadow_book.py        Loop 2: trade-through maker fills, 30-day expectancy pod allocator
+kernel/circuit_breaker.py    Loop 3: GREEN/YELLOW/ORANGE/RED, LOCKED_BY_BREAKER, sizing caps
+memory/                      post-mortem ledger, Sunday memo (python memory/weekly_memo.py memo)
+scripts/guard_sandbox.py     hook that keeps agents off .env.live and the breaker
+```
+The loops are tested separately; nothing yet connects them to each other or to a live feed.
+
 ## Run
 ```bash
-python -m pytest -q                                   # 54 tests, offline
+python -m pytest -q                                   # offline
 python scripts/run_paper.py --hours 24 --skip-gate    # synthetic feed, MockJev (no edge by construction)
 python scripts/nightly_review.py --date 2026-09-24    # report + proposal under runtime/reviews/
 python scripts/approve.py --mode paper --approver "<your name>" --evidence evidence.json   # G4

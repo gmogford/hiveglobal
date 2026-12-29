@@ -4,3 +4,5 @@ __pycache__/
 runtime/
 *.egg-info/
 .env
+.env.*
+!.env.*.example

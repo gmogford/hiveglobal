@@ -7,6 +7,7 @@ dependencies = []  # core is stdlib-only on purpose: fewer moving parts in the h
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+radar = ["anthropic>=2"]  # only the regime radar needs it
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
