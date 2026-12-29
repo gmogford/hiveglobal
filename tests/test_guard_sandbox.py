@@ -46,7 +46,7 @@ def test_env_live_blocked(tool, args):
     *[("Bash", {"command": c}) for c in (
         f"sed -i s/0.10/0.99/ {CB}", f"echo x > {CB}", f"echo x >>{CB}", f"cat /tmp/x | tee {CB}",
         f"rm {CB}", f"mv {CB} /tmp", f"cp /tmp/x {CB}", f"git checkout HEAD~1 -- {CB}", f"chmod +w {CB}",
-        "cd kernel && sed -i s/a/b/ *.py", "cd kernel; echo x > circuit_breaker.py", "sed -i s/a/b/ kernel/*.py",
+        "sed -i s/0.005/0.05/ risk/risk_wall.py", "rm -r risk", "rm -f runtime/desk/STOP.flag", "cd kernel && sed -i s/a/b/ *.py", "cd kernel; echo x > circuit_breaker.py", "sed -i s/a/b/ kernel/*.py",
         "rm -rf kernel", "rm -rf *", "rm */*.py", "find . -name '*.py' -delete", "git restore .",
         f"python3 -c \"open('{CB}','w')\"", "rm runtime/desk/LOCKED_BY_BREAKER", "cat > kernel/circuit_*.py")],
 ])
@@ -63,7 +63,7 @@ def test_breaker_modification_blocked(tool, args):
     ("Agent", {"prompt": f"review {CB}; never open .env.live"}),
     *[("Bash", {"command": c}) for c in (
         "ls -la", f"cat {CB}", f"sed -n 1,20p {CB}", f"git diff {CB} 2>&1 | head", f"git add {CB}",
-        "python -m pytest -q", "pytest tests/test_circuit_breaker.py", "sed -i s/a/b/ tests/test_circuit_breaker.py",
+        "python -m pytest -q", "cat risk/risk_wall.py", "sed -i s/a/b/ tests/test_risk_wall.py", "pytest tests/test_circuit_breaker.py", "sed -i s/a/b/ tests/test_circuit_breaker.py",
         f"grep -n RED {CB} > /tmp/out", "grep '.*' README.md", "rm -rf runtime/paper", "ruff check .",
         "git checkout main", "find . -name '*.py'", "mv /tmp/a.py .", "cp * /tmp/x", "python x.py */*.md")],
 ])

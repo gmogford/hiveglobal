@@ -73,6 +73,18 @@ def test_flip_closes_one_trip_and_opens_another(book):
     assert book.round_trips[0].net_return == pytest.approx((2 - 200 * 1.5e-4) / 101)
 
 
+@pytest.mark.parametrize("last,ref", [(100, 99), (97, 97)])
+def test_forced_exit_pays_spread_slippage_and_taker_fee(book, last, ref):
+    book.place("a", "BTC", "buy", 99, 2, 0)
+    book.on_trade("BTC", 98, 9, 200)
+    book.on_trade("BTC", last, 1, 201)
+    f = book.close_at_market("a", "BTC", 300)
+    px = ref * (1 - 3e-4)
+    assert (f.side, f.qty, f.maker, f.px, f.fee) == ("sell", 2, False, pytest.approx(px), pytest.approx(2 * px * 4.5e-4))
+    assert book.net_value() == pytest.approx(2 * (px - 99) - 198 * 1.5e-4 - f.fee)
+    assert book.close_at_market("a", "BTC", 301) is None
+
+
 NOW = 100 * 86_400_000
 
 

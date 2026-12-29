@@ -2,7 +2,8 @@
 """PreToolUse hook. Exit 2 blocks the tool call and shows stderr to Claude; exit 0 allows it.
 
   1. .env.live may not be read by any tool. Shell commands may not mention it at all.
-  2. kernel/circuit_breaker.py and the LOCKED_BY_BREAKER file may be read, never changed.
+  2. kernel/circuit_breaker.py, risk/risk_wall.py, LOCKED_BY_BREAKER and STOP.flag may be read, never
+     changed.
 
 Shell rule for (2): a command segment naming a protected file is refused unless its program is on
 the read-only list. Unparseable input and internal errors also exit 2 (exit 1 would NOT block).
@@ -22,10 +23,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SECRET = ".env.live"
-PROTECTED = (ROOT / "kernel/circuit_breaker.py", ROOT / "runtime/desk/LOCKED_BY_BREAKER")
+PROTECTED = (ROOT / "kernel/circuit_breaker.py", ROOT / "risk/risk_wall.py",
+             ROOT / "runtime/desk/LOCKED_BY_BREAKER", ROOT / "runtime/desk/STOP.flag")
 
 SECRET_RE = re.compile(r"\.env\.live(?!\.example\b)|\.env\.?[$`]", re.I)
-PROTECTED_RE = re.compile(r"(?<!\w)circuit_breaker\.py|LOCKED_BY_BREAKER", re.I)
+PROTECTED_RE = re.compile(r"(?<!\w)(circuit_breaker|risk_wall)\.py|LOCKED_BY_BREAKER|STOP\.flag", re.I)
 
 READ_TOOLS = {"Read", "Grep", "Glob", "LS", "NotebookRead", "SendUserFile"}
 # Free text, not paths: documents may discuss the protected files.
@@ -97,7 +99,7 @@ def check_path(tool: str, value: str, cwd: Path) -> None:
     if _is_secret(value, cwd):
         raise Blocked(f"{SECRET} holds live credentials and may not be read by any tool")
     if tool not in READ_TOOLS and _hits_protected(value, cwd, tree=False):
-        raise Blocked("the circuit breaker and its lock file may only be changed by a human")
+        raise Blocked("the breaker, the risk wall and the lock and stop files may only be changed by a human")
 
 
 def _is_read_only(prog: str, args: list[str]) -> bool:
@@ -140,7 +142,7 @@ def check_shell(command: str, cwd: Path) -> None:
             operands = args[:-1] if prog == "mv" else args  # moving INTO a parent directory is fine
             tree = prog in TREE_CMDS or (prog == "git" and args[:1] in (["restore"], ["checkout"], ["rm"], ["mv"]))
             if PROTECTED_RE.search(segment) or any(_hits_protected(a, cwd, tree) for a in operands):
-                raise Blocked(f"`{prog}` could change the circuit breaker or its lock file; a human must do that")
+                raise Blocked(f"`{prog}` could change the breaker, the risk wall or a lock or stop file; a human must do that")
         if prog == "cd" and args:
             cwd = _resolve(args[0], cwd)
 

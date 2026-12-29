@@ -3,7 +3,9 @@
     "deny": [
       "Read(./.env.live)",
       "Edit(./.env.live)",
-      "Edit(./kernel/circuit_breaker.py)"
+      "Edit(./kernel/circuit_breaker.py)",
+      "Read(./.env)",
+      "Edit(./risk/**)"
     ]
   },
   "hooks": {

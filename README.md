@@ -40,12 +40,17 @@ A separate three-loop desk under the rules in [`CLAUDE.md`](CLAUDE.md). It does 
 ```
 radar/regime_radar.py        Loop 1: Claude labels the regime; unclear answers become MACRO_EVENT_RISK
 validation/walk_forward.py   purged walk-forward, mandatory embargo, 2x cost stress, correlation gate
+validation/idea_lab.py       one trial per idea: 65% build, sealed 35% holdout, delay, knob and baseline tests
 shadow/shadow_book.py        Loop 2: trade-through maker fills, 30-day expectancy pod allocator
 kernel/circuit_breaker.py    Loop 3: GREEN/YELLOW/ORANGE/RED, LOCKED_BY_BREAKER, sizing caps
+risk/risk_wall.py            sizes and vetoes every entry; STOP.flag
+engine/paper_engine.py       joins the loops on closed candles; saves state, pauses fading ideas
+engine/brief.py              one-screen brief, at most 3 decisions (python -m engine.brief)
+ideas/  reports/             hypotheses, graveyard, log of every trial
 memory/                      post-mortem ledger, Sunday memo (python memory/weekly_memo.py memo)
-scripts/guard_sandbox.py     hook that keeps agents off .env.live and the breaker
+scripts/guard_sandbox.py     hook that keeps agents off .env.live, the breaker and the risk wall
 ```
-The loops are tested separately; nothing yet connects them to each other or to a live feed.
+There is no market data feed yet: the engine needs a caller that passes it public quotes, trades and candles.
 
 ## Run
 ```bash

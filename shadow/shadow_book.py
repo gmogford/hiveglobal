@@ -3,13 +3,16 @@
 A resting buy at L fills only when a later trade prints strictly BELOW L (a sell: strictly above).
 A print at L proves nothing: we would have been somewhere in the queue. Fills are at L, limited to
 the printed size, and pay the maker fee.
+
+Stops and forced exits cannot wait for a maker fill: close_at_market() crosses the spread and pays
+the taker fee plus slippage.
 """
 from __future__ import annotations
 
 import math
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from statistics import fmean
 
 from kernel.circuit_breaker import SIZE_MULTIPLIER, State
@@ -33,7 +36,7 @@ class ShadowOrder:
 
 @dataclass(frozen=True)
 class ShadowFill:
-    order_id: int
+    order_id: int      # 0 for close_at_market
     pod: str
     symbol: str
     side: str
@@ -41,6 +44,7 @@ class ShadowFill:
     qty: float
     fee: float
     ts_ms: int
+    maker: bool = True
 
 
 @dataclass(frozen=True)
@@ -60,16 +64,23 @@ class _Position:
 
 
 class ShadowBook:
-    def __init__(self, maker_fee_bps: float, latency_ms: int = 250) -> None:
+    def __init__(self, maker_fee_bps: float, latency_ms: int = 250, taker_fee_bps: float = 4.5,
+                 taker_slippage_bps: float = 3.0) -> None:
         if not (math.isfinite(maker_fee_bps) and maker_fee_bps >= 0):
             raise ValueError("maker_fee_bps must be >= 0: rebates are not assumed")
+        if not (0 < taker_fee_bps < math.inf and 0 < taker_slippage_bps < math.inf):
+            raise ValueError("taker costs must be positive")
         if latency_ms < 0:
             raise ValueError("latency_ms must be >= 0")
         self._fee = maker_fee_bps / 1e4
+        self._taker_fee = taker_fee_bps / 1e4
+        self._slippage = taker_slippage_bps / 1e4
         self._latency = latency_ms
         self._next_id = 1
         self._quotes: dict[str, tuple[float, float]] = {}
+        self._last: dict[str, float] = {}
         self._positions: dict[tuple[str, str], _Position] = defaultdict(_Position)
+        self.cash = 0.0  # cumulative cash flow of all pods, after fees
         self.orders: dict[int, ShadowOrder] = {}
         self.round_trips: list[RoundTrip] = []
 
@@ -78,6 +89,9 @@ class ShadowBook:
             self._quotes.pop(symbol, None)  # crossed or bad book: refuse new orders until it clears
             return
         self._quotes[symbol] = (bid, ask)
+
+    def quote(self, symbol: str) -> tuple[float, float] | None:
+        return self._quotes.get(symbol)
 
     def place(self, pod: str, symbol: str, side: str, limit_px: float, qty: float, ts_ms: int) -> int | None:
         """Post-only. Returns the order id, or None if there is no valid quote or it would cross."""
@@ -100,6 +114,7 @@ class ShadowBook:
         """Apply one public trade. One print's size is shared by our orders, best price first."""
         if not (0 < px < math.inf and 0 < qty < math.inf):
             return []
+        self._last[symbol] = px
         hit = [o for o in self.orders.values() if o.symbol == symbol and ts_ms > o.live_from_ms
                and (px < o.limit_px if o.side == "buy" else px > o.limit_px)]
         hit.sort(key=lambda o: (-abs(o.limit_px - px), o.order_id))
@@ -118,29 +133,66 @@ class ShadowBook:
             self._account(fill)
         return fills
 
+    def close_at_market(self, pod: str, symbol: str, ts_ms: int) -> ShadowFill | None:
+        """Flatten one position at the worse of quote and last trade. None if flat or no price is known."""
+        qty, quote, last = self.position(pod, symbol), self._quotes.get(symbol), self._last.get(symbol)
+        prices = [p for p in (quote and quote[0 if qty > 0 else 1], last) if p]
+        if not qty or not prices:
+            return None
+        px = min(prices) * (1 - self._slippage) if qty > 0 else max(prices) * (1 + self._slippage)
+        size = abs(qty)
+        fill = ShadowFill(0, pod, symbol, "sell" if qty > 0 else "buy", px, size, size * px * self._taker_fee,
+                          ts_ms, maker=False)
+        self._account(fill)
+        return fill
+
     def position(self, pod: str, symbol: str) -> float:
         p = self._positions.get((pod, symbol))
         return p.qty if p else 0.0
 
+    def net_value(self) -> float:
+        """Realised plus unrealised P&L since the start, marked at mid, or at the last trade."""
+        total = self.cash
+        for (_, symbol), p in self._positions.items():
+            if p.qty:
+                quote = self._quotes.get(symbol)
+                total += p.qty * (sum(quote) / 2 if quote else self._last[symbol])
+        return total
+
+    # ------------------------------------------------------------ save and restore
+    def to_dict(self) -> dict:
+        return {"next_id": self._next_id, "cash": self.cash, "last": self._last,
+                "orders": [asdict(o) for o in self.orders.values()],
+                "positions": [[pod, sym, asdict(p)] for (pod, sym), p in self._positions.items() if p.qty],
+                "round_trips": [asdict(t) for t in self.round_trips]}
+
+    def restore(self, d: dict) -> None:
+        self._next_id, self.cash, self._last = d["next_id"], d["cash"], dict(d["last"])
+        self.orders = {o["order_id"]: ShadowOrder(**o) for o in d["orders"]}
+        self._positions = defaultdict(_Position, {(pod, sym): _Position(**p) for pod, sym, p in d["positions"]})
+        self.round_trips = [RoundTrip(**t) for t in d["round_trips"]]
+
+    # ------------------------------------------------------------ accounting
     def _account(self, f: ShadowFill) -> None:
         p = self._positions[(f.pod, f.symbol)]
         signed = f.qty if f.side == "buy" else -f.qty
         closing = min(abs(signed), abs(p.qty)) if p.qty * signed < 0 else 0.0
         if closing:
-            self._apply(p, math.copysign(closing, signed), f.px, opening=False)
+            self._apply(p, math.copysign(closing, signed), f, opening=False)
             if abs(p.qty) <= _DUST * closing:
                 self.round_trips.append(RoundTrip(f.pod, f.symbol, f.ts_ms, p.cash / p.opened_notional))
                 p.qty = p.cash = p.opened_notional = 0.0
         rest = abs(signed) - closing
         if rest > _DUST * abs(signed):
-            self._apply(p, math.copysign(rest, signed), f.px, opening=True)
+            self._apply(p, math.copysign(rest, signed), f, opening=True)
 
-    def _apply(self, p: _Position, signed: float, px: float, opening: bool) -> None:
-        notional = abs(signed) * px
+    def _apply(self, p: _Position, signed: float, f: ShadowFill, opening: bool) -> None:
+        flow = -signed * f.px - f.fee * abs(signed) / f.qty
         p.qty += signed
-        p.cash -= signed * px + notional * self._fee
+        p.cash += flow
+        self.cash += flow
         if opening:
-            p.opened_notional += notional
+            p.opened_notional += abs(signed) * f.px
 
 
 def rolling_expectancy(trips: Iterable[RoundTrip], now_ms: int) -> dict[str, tuple[float, int]]:
