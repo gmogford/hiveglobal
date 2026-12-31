@@ -4,3 +4,5 @@ __pycache__/
 runtime/
 *.egg-info/
 .env
+.agenkit/memory/codemap.json
+.agenkit/memory/manifest.json
