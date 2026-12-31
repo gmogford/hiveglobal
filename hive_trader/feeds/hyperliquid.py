@@ -74,3 +74,148 @@ def _parse_funding(data: dict, recv_ts: int) -> list:
     rate_1h = float(funding_str)
     rate_8h = rate_1h * 8  # HL "funding" is per-1h rate; verify against current HL API docs
     return [FundingUpdate(symbol=coin, exchange_ts=recv_ts, recv_ts=recv_ts, rate_8h=rate_8h)]
+
+
+# ── HyperliquidFeed ──────────────────────────────────────────────────────────
+
+try:
+    import websockets
+    import websockets.exceptions
+    _WEBSOCKETS_AVAILABLE = True
+except ImportError:
+    _WEBSOCKETS_AVAILABLE = False
+
+import asyncio
+import json as _json_module
+import queue as _queue_module
+import threading
+import time as _time
+
+from .base import QUEUE_MAX
+
+TESTNET_WS = "wss://api.hyperliquid-testnet.xyz/ws"
+# MAINNET_WS = "wss://api.hyperliquid.xyz/ws"  # defined for reference; never used
+
+_RECONNECT_BASE_S = 1.0
+_RECONNECT_MAX_S = 60.0
+_STABLE_S = 30.0
+_RECV_TIMEOUT_S = 1.0
+
+
+class HyperliquidFeed:
+    """Live market data from Hyperliquid via WebSocket.
+
+    Runs an asyncio event loop in a background daemon thread. The main thread
+    reads events from self.queue synchronously. Only puts events on the queue;
+    never touches risk, policy, execution, or the trading loop.
+    """
+
+    def __init__(
+        self,
+        symbols: list,
+        context_symbols: list | None = None,
+        ws_url: str = TESTNET_WS,
+        queue_max: int = QUEUE_MAX,
+    ) -> None:
+        if not _WEBSOCKETS_AVAILABLE:
+            raise ImportError(
+                "websockets is required: pip install 'hive-trader[live]'"
+            )
+        self._symbols = list(symbols)
+        self._context = list(context_symbols or [])
+        self._ws_url = ws_url
+        self._queue: _queue_module.Queue = _queue_module.Queue(maxsize=queue_max)
+        self._stale: set = set()
+        self._stop_event = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    @property
+    def queue(self) -> _queue_module.Queue:
+        return self._queue
+
+    def is_stale(self, symbol: str) -> bool:
+        return symbol in self._stale
+
+    def _put_event(self, ev) -> None:
+        """Put ev on the queue. On overflow: log warning and mark symbol stale."""
+        sym = getattr(ev, "symbol", None)
+        try:
+            self._queue.put_nowait(ev)
+            if sym:
+                self._stale.discard(sym)
+        except _queue_module.Full:
+            if sym:
+                self._stale.add(sym)
+                logger.warning("feed queue full for %s; marking stale", sym)
+
+    def start(self) -> None:
+        """Start the background feed thread. Idempotent."""
+        if self._thread and self._thread.is_alive():
+            return
+        self._stop_event.clear()
+        self._thread = threading.Thread(
+            target=self._run_loop, daemon=True, name="hl-feed"
+        )
+        self._thread.start()
+
+    def stop(self) -> None:
+        """Signal shutdown and block until the thread exits (up to 10 s)."""
+        self._stop_event.set()
+        if self._thread:
+            self._thread.join(timeout=10)
+
+    def _run_loop(self) -> None:
+        loop = asyncio.new_event_loop()
+        try:
+            loop.run_until_complete(self._connect_loop())
+        finally:
+            loop.close()
+
+    async def _connect_loop(self) -> None:
+        backoff = _RECONNECT_BASE_S
+        while not self._stop_event.is_set():
+            try:
+                async with websockets.connect(
+                    self._ws_url, close_timeout=2, ping_interval=20
+                ) as ws:
+                    await self._subscribe(ws)
+                    connected_at = _time.monotonic()
+                    while not self._stop_event.is_set():
+                        try:
+                            raw = await asyncio.wait_for(ws.recv(), timeout=_RECV_TIMEOUT_S)
+                        except asyncio.TimeoutError:
+                            continue
+                        recv_ts = int(_time.time() * 1000)
+                        try:
+                            msg = _json_module.loads(raw)
+                        except _json_module.JSONDecodeError:
+                            logger.warning("feed: invalid JSON skipped")
+                            continue
+                        for ev in parse_message(msg, recv_ts):
+                            self._put_event(ev)
+                        if _time.monotonic() - connected_at >= _STABLE_S:
+                            backoff = _RECONNECT_BASE_S
+                            connected_at = _time.monotonic()
+                    return
+            except Exception as exc:
+                if self._stop_event.is_set():
+                    return
+                logger.warning("feed: disconnected (%s); retry in %.1fs", exc, backoff)
+                deadline = _time.monotonic() + backoff
+                while _time.monotonic() < deadline and not self._stop_event.is_set():
+                    await asyncio.sleep(min(0.5, deadline - _time.monotonic()))
+                backoff = min(backoff * 2, _RECONNECT_MAX_S)
+
+    async def _subscribe(self, ws) -> None:
+        all_syms = self._symbols + self._context
+        for sym in all_syms:
+            await ws.send(_json_module.dumps(
+                {"method": "subscribe", "subscription": {"type": "l2Book", "coin": sym}}
+            ))
+        for sym in self._symbols:
+            await ws.send(_json_module.dumps(
+                {"method": "subscribe", "subscription": {"type": "trades", "coin": sym}}
+            ))
+            await ws.send(_json_module.dumps(
+                {"method": "subscribe", "subscription": {"type": "activeAssetCtx", "coin": sym}}
+            ))

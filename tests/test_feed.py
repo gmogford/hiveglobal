@@ -166,3 +166,36 @@ def test_queue_overflow_marks_symbol_stale():
 
     assert feed.is_stale("BTC"), "BTC must be stale after queue overflow"
     assert feed.queue.qsize() == 2
+
+
+def test_hyperliquid_feed_put_event_overflow_marks_stale():
+    """HyperliquidFeed._put_event marks the symbol stale on queue.Full."""
+    from hive_trader.feeds.hyperliquid import HyperliquidFeed
+    from hive_trader.types import BookLevel, BookUpdate
+
+    feed = HyperliquidFeed(symbols=["BTC"], context_symbols=[], ws_url="wss://unused", queue_max=1)
+    book = BookUpdate("BTC", 1000, 1001,
+                      (BookLevel(100.0, 1.0),), (BookLevel(100.1, 1.0),))
+
+    feed._put_event(book)   # fits
+    assert feed.is_stale("BTC") is False
+
+    feed._put_event(book)   # overflow
+    assert feed.is_stale("BTC") is True
+    assert feed.queue.qsize() == 1
+
+
+def test_hyperliquid_feed_stale_clears_after_drain():
+    from hive_trader.feeds.hyperliquid import HyperliquidFeed
+    from hive_trader.types import BookLevel, BookUpdate
+
+    feed = HyperliquidFeed(symbols=["BTC"], context_symbols=[], ws_url="wss://unused", queue_max=1)
+    book = BookUpdate("BTC", 1000, 1001,
+                      (BookLevel(100.0, 1.0),), (BookLevel(100.1, 1.0),))
+
+    feed._put_event(book)   # fills queue
+    feed._put_event(book)   # overflows, marks stale
+
+    feed.queue.get_nowait()  # drain
+    feed._put_event(book)   # fits again → clears stale
+    assert feed.is_stale("BTC") is False
