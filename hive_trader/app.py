@@ -54,4 +54,5 @@ def build_loop(mode: str, runtime: Path, equity: float, jev: str = "mock",
                      drawdown=risk.drawdown(), day_halted=risk.day_halted, requested_equity=equity,
                      positions={s: p.qty for s, p in risk.positions.items() if p.qty})
     return TradingLoop(FINALISTS, model, Policy(pcfg, limits, cal), risk, venue,
-                       ledger, EscalationDesk(runtime / "escalations"), pcfg, limits)
+                       ledger, EscalationDesk(runtime / "escalations"), pcfg, limits,
+                       context_symbols=("ETH",))

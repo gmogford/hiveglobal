@@ -119,3 +119,21 @@ def test_live_venue_refuses():
     from hive_trader.execution.base import LiveVenue, LiveVenueNotApproved
     with pytest.raises(LiveVenueNotApproved):
         LiveVenue().submit(None, None)
+
+
+def test_eth_context_events_do_not_trigger_decisions(tmp_path):
+    """ETH events arrive but never produce a FIRE verdict or touch risk."""
+    from hive_trader.types import BookLevel, BookUpdate
+    loop = build_loop("paper", tmp_path, 10_000, skip_gate=True)
+    eth_book = BookUpdate(
+        symbol="ETH",
+        exchange_ts=1_790_000_000_000,
+        recv_ts=1_790_000_000_000,
+        bids=(BookLevel(3200.0, 10.0),),
+        asks=(BookLevel(3201.0, 10.0),),
+    )
+    # Should not raise, should not produce a decision
+    loop.on_event(eth_book)
+    assert "ETH" not in loop.engines           # ETH is not a traded symbol
+    assert "ETH" in loop.context_engines       # ETH is a context symbol
+    assert loop.risk.gross() == 0.0            # no position taken

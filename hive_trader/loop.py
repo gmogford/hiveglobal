@@ -23,9 +23,11 @@ from .types import BookUpdate, FundingUpdate, Order, TradePrint, Verdict
 class TradingLoop:
     def __init__(self, finalists: tuple[Finalist, ...], jev: JevModel, policy: Policy,
                  risk: RiskManager, venue: Venue, ledger: Ledger, desk: EscalationDesk,
-                 pcfg: PolicyConfig, limits: RiskLimits) -> None:
+                 pcfg: PolicyConfig, limits: RiskLimits,
+                 context_symbols: tuple[str, ...] = ()) -> None:
         self.finalists = {f.symbol: f for f in finalists}
         self.engines = {f.symbol: StateEngine(f.symbol) for f in finalists}
+        self.context_engines = {s: StateEngine(s) for s in context_symbols}
         self.books: dict[str, BookUpdate] = {}
         self.jev, self.policy, self.risk = jev, policy, risk
         self.venue, self.ledger, self.desk = venue, ledger, desk
@@ -34,7 +36,19 @@ class TradingLoop:
 
     # ------------------------------------------------------------------ events
     def on_event(self, ev) -> None:
+        # Context-only symbols: update their engine for eth_mid injection, never trade them
+        if hasattr(ev, "symbol") and ev.symbol in self.context_engines:
+            if isinstance(ev, BookUpdate):
+                self.context_engines[ev.symbol].on_book(ev)
+            elif isinstance(ev, TradePrint):
+                self.context_engines[ev.symbol].on_trade(ev)
+            elif isinstance(ev, FundingUpdate):
+                self.context_engines[ev.symbol].on_funding(ev)
+            return  # never fall through to the traded-symbol path
+
         if isinstance(ev, BookUpdate):
+            if ev.symbol not in self.engines:
+                return   # unknown symbol: ignore
             self.engines[ev.symbol].on_book(ev)
             if ev.bids and ev.asks and ev.bids[0].price < ev.asks[0].price:
                 self.books[ev.symbol] = ev
@@ -42,9 +56,11 @@ class TradingLoop:
                 for o in self.risk.on_mark(ev.symbol, mid, ev.recv_ts):
                     self._execute(o, ev.recv_ts)
         elif isinstance(ev, TradePrint):
-            self.engines[ev.symbol].on_trade(ev)
+            if ev.symbol in self.engines:
+                self.engines[ev.symbol].on_trade(ev)
         elif isinstance(ev, FundingUpdate):
-            self.engines[ev.symbol].on_funding(ev)
+            if ev.symbol in self.engines:
+                self.engines[ev.symbol].on_funding(ev)
 
     # ------------------------------------------------------------------ decisions
     def on_candle_close(self, as_of: int, now_ms: int | None = None) -> list:
@@ -61,6 +77,17 @@ class TradingLoop:
                 self.ledger.write("mark", as_of, symbol=s, mid=snap.fields["mid"])
         if not snaps:
             return []
+
+        # Inject ETH mid as regime context (None if ETH engine has no book yet)
+        eth_mid = None
+        eth_eng = self.context_engines.get("ETH")
+        if eth_eng:
+            eth_snap = eth_eng.snapshot(as_of)
+            if eth_snap is not None:
+                eth_mid = eth_snap.fields.get("mid")
+
+        for snap in snaps.values():
+            snap.fields["eth_mid"] = round(eth_mid, 2) if eth_mid is not None else None
 
         horizon_min = int(self.pcfg.candle_ms * self.pcfg.horizon_candles / 60_000)
         t0 = time.perf_counter()
