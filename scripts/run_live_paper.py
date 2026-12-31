@@ -86,8 +86,9 @@ def main() -> None:
         now_ms = int(time.time() * 1000)
         logger.info("candle_close as_of=%d", as_of)
         try:
+            from hive_trader.types import Verdict
             decisions = loop.on_candle_close(as_of, now_ms=now_ms)
-            fires = [d for d in decisions if d.verdict.value == "fire"]
+            fires = [d for d in decisions if d.verdict == Verdict.FIRE]
             if fires:
                 logger.info("%d FIRE(s): %s", len(fires),
                             [(d.symbol, d.direction) for d in fires])

@@ -126,6 +126,7 @@ class HyperliquidFeed:
         self._ws_url = ws_url
         self._queue: _queue_module.Queue = _queue_module.Queue(maxsize=queue_max)
         self._stale: set = set()
+        self._stale_lock = threading.Lock()
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -134,7 +135,8 @@ class HyperliquidFeed:
         return self._queue
 
     def is_stale(self, symbol: str) -> bool:
-        return symbol in self._stale
+        with self._stale_lock:
+            return symbol in self._stale
 
     def _put_event(self, ev) -> None:
         """Put ev on the queue. On overflow: log warning and mark symbol stale."""
@@ -142,10 +144,12 @@ class HyperliquidFeed:
         try:
             self._queue.put_nowait(ev)
             if sym:
-                self._stale.discard(sym)
+                with self._stale_lock:
+                    self._stale.discard(sym)
         except _queue_module.Full:
             if sym:
-                self._stale.add(sym)
+                with self._stale_lock:
+                    self._stale.add(sym)
                 logger.warning("feed queue full for %s; marking stale", sym)
 
     def start(self) -> None:

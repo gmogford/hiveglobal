@@ -27,7 +27,7 @@ def main() -> int:
         from dotenv import load_dotenv
         load_dotenv(ROOT / ".env")
     except ImportError:
-        pass
+        print("WARNING: python-dotenv not installed; .env not loaded (run with uv run --extra live)", file=sys.stderr)
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--runtime", required=True, help="Runtime dir (contains risk_state.json)")

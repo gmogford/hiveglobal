@@ -12,10 +12,10 @@ import logging
 import time
 import urllib.request
 import urllib.error
-from dataclasses import dataclass
 
 from eth_account import Account
 from eth_account.messages import encode_typed_data
+from eth_hash.auto import keccak
 
 from ..types import BookUpdate, Fill, Order
 
@@ -94,7 +94,7 @@ class HyperliquidTestnetVenue:
                 u["name"]: i for i, u in enumerate(data.get("universe", []))
             }
         except Exception as exc:
-            logger.warning("failed to fetch asset metadata: %s", type(exc).__name__)
+            logger.warning("failed to fetch asset metadata: %s: %s", type(exc).__name__, exc)
 
     def _sign_action(self, action: dict, nonce: int) -> str:
         """Sign an action using EIP-712 (HL testnet signing domain).
@@ -102,10 +102,9 @@ class HyperliquidTestnetVenue:
         Uses the Agent type per HL's signing spec. source="b" means testnet.
         Verify chainId and domain fields against current HL testnet API docs before G6.
         """
-        import hashlib
         action_bytes = json.dumps(action, sort_keys=True, separators=(",", ":")).encode()
-        raw_id = hashlib.sha256(action_bytes + nonce.to_bytes(8, "big")).digest()
-        connection_id = raw_id.ljust(32, b"\x00")[:32]
+        # keccak256 matches what the HL exchange computes; SHA-256 would fail signature verification
+        connection_id = keccak(action_bytes + nonce.to_bytes(8, "big"))
 
         typed_data = {
             "domain": {

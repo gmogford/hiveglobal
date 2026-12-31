@@ -6,7 +6,7 @@ FORBIDDEN = {"risk", "policy", "execution", "loop", "app", "ledger"}
 
 
 def _check_imports(directory: Path, label: str) -> None:
-    for f in directory.glob("*.py"):
+    for f in directory.rglob("*.py"):
         tree = ast.parse(f.read_text())
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.module:
