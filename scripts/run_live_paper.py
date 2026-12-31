@@ -42,7 +42,9 @@ def main() -> None:
     parser.add_argument("--equity", type=float, default=10_000.0)
     parser.add_argument("--runtime", default="runtime/live_paper")
     parser.add_argument("--jev", default="mock", choices=["mock", "live"])
-    parser.add_argument("--ws-url", default=None, help="Override WebSocket URL (default: HL testnet)")
+    parser.add_argument("--ws-url", default=None, help="Override WebSocket URL (default: HL mainnet public)")
+    parser.add_argument("--skip-gate", action="store_true",
+                        help="bypass approval gate — development/testing only, never for real runs")
     args = parser.parse_args()
 
     runtime = Path(args.runtime)
@@ -55,8 +57,14 @@ def main() -> None:
     traded_symbols = [f.venue_symbol for f in FINALISTS]
     context_symbols = ["ETH"]
 
+    if args.skip_gate:
+        logger.warning(
+            "*** WARNING: --skip-gate is active — approval gate is BYPASSED. "
+            "For development and testing only. Never use this flag in a real paper run. ***"
+        )
+
     logger.info("building loop: mode=paper equity=%.2f jev=%s", args.equity, args.jev)
-    loop = build_loop("paper", runtime, args.equity, jev=args.jev, skip_gate=True)
+    loop = build_loop("paper", runtime, args.equity, jev=args.jev, skip_gate=args.skip_gate)
     if loop.risk.restored:
         logger.info("resumed saved book: equity=%.2f drawdown=%.2%%",
                     loop.risk.equity(), loop.risk.drawdown())
