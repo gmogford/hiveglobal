@@ -9,6 +9,7 @@ dependencies = []  # core is stdlib-only on purpose: fewer moving parts in the h
 dev = [
     "pytest>=8",
     "websockets>=12",
+    "eth-account>=0.11",
 ]
 live = [
     "websockets>=12",
