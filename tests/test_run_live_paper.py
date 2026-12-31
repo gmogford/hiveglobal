@@ -83,6 +83,42 @@ def test_runner_skip_gate_bypasses_gate_and_warns(tmp_path, monkeypatch, caplog)
     )
 
 
+def test_heartbeat_logs_mid_prices_and_warns_on_zero_books(caplog):
+    """_heartbeat emits one INFO line and WARNs for traded symbols with 0 book updates."""
+    runner = _load_runner()
+
+    traded = ["BTC", "SOL"]
+    all_syms = ["BTC", "SOL", "ETH"]
+    now_ms = 1_000_000_000_000
+
+    counts = {"BTC": 142, "SOL": 0, "ETH": 23}
+    last_mid = {"BTC": 49556.5, "ETH": 2500.0}  # SOL has no book yet
+    last_book_ts = {"BTC": now_ms - 850, "ETH": now_ms - 2000}
+
+    with caplog.at_level(logging.INFO, logger="run_live_paper"):
+        runner._heartbeat(traded, all_syms, counts, last_mid, last_book_ts, now_ms)
+
+    info_hbs = [m for m in caplog.messages if "heartbeat:" in m and "mid=" in m]
+    assert len(info_hbs) == 1, f"expected 1 heartbeat INFO line; got {info_hbs}"
+    hb = info_hbs[0]
+
+    assert "49556.50" in hb
+    assert "850ms" in hb
+    assert "books_60s=142" in hb
+
+    # SOL had zero books — must warn
+    sol_warns = [r for r in caplog.records
+                 if r.levelno >= logging.WARNING and "SOL" in r.getMessage()]
+    assert len(sol_warns) == 1
+    msg = sol_warns[0].getMessage()
+    assert "0 book" in msg
+
+    # ETH is context-only — must NOT warn even though it has no warning trigger
+    eth_warns = [r for r in caplog.records
+                 if r.levelno >= logging.WARNING and "ETH" in r.getMessage()]
+    assert len(eth_warns) == 0
+
+
 def test_runner_restored_book_log_format(tmp_path, monkeypatch, caplog):
     """Startup logging with a restored book must format without error.
 

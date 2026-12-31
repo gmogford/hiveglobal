@@ -31,6 +31,36 @@ logging.basicConfig(
 )
 logger = logging.getLogger("run_live_paper")
 
+_HB_INTERVAL_S = 60.0  # patchable in tests
+
+
+def _heartbeat(
+    traded: list,
+    all_syms: list,
+    counts: dict,
+    last_mid: dict,
+    last_book_ts: dict,
+    now_ms: int,
+    interval_s: float = _HB_INTERVAL_S,
+) -> None:
+    """Emit one heartbeat INFO line; WARNING for each traded symbol with zero book updates."""
+    for sym in traded:
+        if counts.get(sym, 0) == 0:
+            logger.warning("heartbeat: %s — 0 book updates in the last %.0fs", sym, interval_s)
+    parts = []
+    traded_set = set(traded)
+    for sym in all_syms:
+        count = counts.get(sym, 0)
+        mid = last_mid.get(sym)
+        age_ms = now_ms - last_book_ts[sym] if sym in last_book_ts else None
+        mid_str = f"{mid:.2f}" if mid is not None else "n/a"
+        age_str = f"{age_ms}ms" if age_ms is not None else "n/a"
+        if sym in traded_set:
+            parts.append(f"{sym} mid={mid_str} age={age_str} books_60s={count}")
+        else:
+            parts.append(f"{sym} books_60s={count}")
+    logger.info("heartbeat: %s", "  |  ".join(parts))
+
 
 def _align_to_next_candle(candle_ms: int) -> float:
     now_ms = time.time() * 1000
@@ -120,16 +150,38 @@ def main() -> None:
     _timer[0] = t
     t.start()
 
+    from hive_trader.types import BookUpdate as _BookUpdate
+    _hb_counts: dict[str, int] = {}
+    _hb_mid: dict[str, float] = {}
+    _hb_book_ts: dict[str, int] = {}
+    _next_hb: float = time.time() + _HB_INTERVAL_S
+    _all_syms = traded_symbols + context_symbols
+
     try:
         while not _shutdown.is_set():
             try:
                 ev = feed.queue.get(timeout=0.1)
             except Exception:
-                continue
-            try:
-                loop.on_event(ev)
-            except Exception:
-                logger.exception("on_event raised for %s", getattr(ev, "symbol", "?"))
+                ev = None
+
+            if ev is not None:
+                if isinstance(ev, _BookUpdate) and ev.bids and ev.asks:
+                    sym = ev.symbol
+                    _hb_counts[sym] = _hb_counts.get(sym, 0) + 1
+                    _hb_mid[sym] = (ev.bids[0].price + ev.asks[0].price) / 2
+                    _hb_book_ts[sym] = ev.recv_ts
+                try:
+                    loop.on_event(ev)
+                except Exception:
+                    logger.exception("on_event raised for %s", getattr(ev, "symbol", "?"))
+
+            now = time.time()
+            if now >= _next_hb:
+                _heartbeat(traded_symbols, _all_syms, _hb_counts, _hb_mid, _hb_book_ts,
+                           int(now * 1000))
+                for sym in list(_hb_counts):
+                    _hb_counts[sym] = 0
+                _next_hb = now + _HB_INTERVAL_S
     finally:
         logger.info("shutting down — draining queue")
         feed.stop()
