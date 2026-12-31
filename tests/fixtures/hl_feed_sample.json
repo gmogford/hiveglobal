@@ -1,0 +1,62 @@
+{
+  "_note": "Representative Hyperliquid testnet WS messages. Shapes verified against HL API; update if format changes.",
+  "messages": [
+    {
+      "channel": "l2Book",
+      "data": {
+        "coin": "BTC",
+        "time": 1735550000000,
+        "levels": [
+          [["96000.0", "1.50000"], ["95999.0", "2.10000"], ["95998.0", "3.00000"],
+           ["95997.0", "1.80000"], ["95996.0", "2.50000"]],
+          [["96001.0", "1.20000"], ["96002.0", "0.80000"], ["96003.0", "1.50000"],
+           ["96004.0", "0.60000"], ["96005.0", "2.00000"]]
+        ]
+      }
+    },
+    {
+      "channel": "trades",
+      "data": [
+        {"coin": "BTC", "side": "B", "px": "96001.0", "sz": "0.05000",
+         "time": 1735550001000, "tid": 1},
+        {"coin": "BTC", "side": "A", "px": "96000.5", "sz": "0.03000",
+         "time": 1735550001500, "tid": 2}
+      ]
+    },
+    {
+      "channel": "l2Book",
+      "data": {
+        "coin": "SOL",
+        "time": 1735550002000,
+        "levels": [
+          [["210.5", "500.0"], ["210.4", "800.0"], ["210.3", "600.0"],
+           ["210.2", "400.0"], ["210.1", "1000.0"]],
+          [["210.6", "400.0"], ["210.7", "300.0"], ["210.8", "700.0"],
+           ["210.9", "200.0"], ["211.0", "500.0"]]
+        ]
+      }
+    },
+    {
+      "channel": "activeAssetCtx",
+      "data": {
+        "coin": "BTC",
+        "ctx": {
+          "funding": "0.00010",
+          "openInterest": "50000000.0",
+          "prevDayPx": "95000.0"
+        }
+      }
+    },
+    {
+      "channel": "subscriptionResponse",
+      "data": {
+        "method": "subscribe",
+        "subscription": {"type": "l2Book", "coin": "BTC"}
+      }
+    },
+    {
+      "channel": "unknown_future_channel",
+      "data": {}
+    }
+  ]
+}
