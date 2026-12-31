@@ -110,3 +110,59 @@ def test_replay_feed_is_stale_false_by_default():
     feed = ReplayFeed([])
     feed.start()
     assert feed.is_stale("BTC") is False
+
+
+# ── Dead-feed and stale-symbol integration tests ─────────────────────────────
+
+def test_dead_feed_blocks_entries(tmp_path):
+    """A silent feed must produce no FIRE verdicts after the staleness threshold."""
+    from hive_trader.app import build_loop
+    from hive_trader.jev.client import MockJev
+    from hive_trader.sim import synthetic_events
+    from hive_trader.types import Verdict
+
+    loop = build_loop("paper", tmp_path, 10_000, skip_gate=True)
+    loop.jev = MockJev(overrides={"BTC": {"p_long": 0.95, "direction": "long", "quality": "q3"}})
+
+    # Build a live snapshot: 10 minutes of events at 60 updates/min.
+    # Last BookUpdate recv_ts = start_ts + 599_040 ms (k=599, latency=40ms).
+    # first_close = start_ts + 600_000 ms -> age_ms = 960 ms < max_snapshot_age_ms (2000 ms).
+    start_ts = 1_790_000_000_000
+    events = list(synthetic_events("BTC", start_ts, minutes=10, mid0=96_000.0, seed=42, vol_1m_bps=15))
+
+    for ev in events:
+        loop.on_event(ev)
+
+    # First candle close — 600 s after start_ts; last event was 599.040 s in,
+    # so age_ms ≈ 960 ms (well under the 2000 ms threshold).  Expect at least one FIRE.
+    first_close = start_ts + 600_000
+    decisions_live = loop.on_candle_close(first_close)
+    assert any(d.verdict == Verdict.FIRE for d in decisions_live), (
+        f"Expected at least one FIRE when feed is live; got: {decisions_live}"
+    )
+
+    # Advance time far beyond max_snapshot_age_ms (~2.8 hours = 10_000_000 ms).
+    # No new events — feed is dead.  age_ms will be huge; policy must REJECT.
+    stale_close = first_close + 10_000_000
+    decisions_stale = loop.on_candle_close(stale_close)
+    fire_count = sum(1 for d in decisions_stale if d.verdict == Verdict.FIRE)
+    assert fire_count == 0, (
+        f"Dead feed must produce zero FIRE verdicts, got {fire_count}: {decisions_stale}"
+    )
+
+
+def test_queue_overflow_marks_symbol_stale():
+    """When a bounded queue overflows, the symbol must be marked stale."""
+    from hive_trader.feeds.replay import ReplayFeed
+    from hive_trader.types import BookLevel, BookUpdate
+
+    events = [
+        BookUpdate("BTC", 1000 + i, 1001 + i,
+                   (BookLevel(100.0, 1.0),), (BookLevel(100.1, 1.0),))
+        for i in range(5)
+    ]
+    feed = ReplayFeed(events, queue_max=2)
+    feed.start()
+
+    assert feed.is_stale("BTC"), "BTC must be stale after queue overflow"
+    assert feed.queue.qsize() == 2
