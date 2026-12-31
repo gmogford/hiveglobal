@@ -66,8 +66,8 @@ def main() -> None:
     logger.info("building loop: mode=paper equity=%.2f jev=%s", args.equity, args.jev)
     loop = build_loop("paper", runtime, args.equity, jev=args.jev, skip_gate=args.skip_gate)
     if loop.risk.restored:
-        logger.info("resumed saved book: equity=%.2f drawdown=%.2%%",
-                    loop.risk.equity(), loop.risk.drawdown())
+        logger.info("resumed saved book: equity=%.2f drawdown=%.2f%%",
+                    loop.risk.equity(), loop.risk.drawdown() * 100)
 
     feed = HyperliquidFeed(
         symbols=traded_symbols,

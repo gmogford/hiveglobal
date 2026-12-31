@@ -81,3 +81,40 @@ def test_runner_skip_gate_bypasses_gate_and_warns(tmp_path, monkeypatch, caplog)
                for r in warn_records), (
         f"expected skip-gate warning; got: {[r.message for r in warn_records]}"
     )
+
+
+def test_runner_restored_book_log_format(tmp_path, monkeypatch, caplog):
+    """Startup logging with a restored book must format without error.
+
+    '%.2%%' (invalid) raised ValueError in logging; the correct form is '%.2f%%'
+    with drawdown multiplied by 100 before passing.  This test fails if the format
+    string reverts to the broken version: getMessage() raises ValueError, which
+    propagates when caplog.messages is evaluated.
+    """
+    monkeypatch.setattr(sys, "argv", [
+        "run_live_paper", "--skip-gate", "--equity", "1000", "--runtime", str(tmp_path),
+    ])
+    runner = _load_runner()
+
+    mock_loop = MagicMock()
+    mock_loop.pcfg.candle_ms = 300_000
+    mock_loop.risk.restored = True
+    mock_loop.risk.equity.return_value = 9_800.0
+    mock_loop.risk.drawdown.return_value = 0.02   # 2 % expressed as a fraction
+
+    with caplog.at_level(logging.INFO, logger="run_live_paper"), \
+         patch("hive_trader.app.build_loop", return_value=mock_loop), \
+         patch("hive_trader.feeds.hyperliquid.HyperliquidFeed") as mock_feed_cls:
+
+        mock_feed_cls.return_value.start.side_effect = _StopAfterBuild
+
+        with pytest.raises(_StopAfterBuild):
+            runner.main()
+
+    # caplog.messages calls getMessage() on every record; raises if format string is broken
+    messages = caplog.messages
+    resumed = [m for m in messages if "resumed saved book" in m]
+    assert len(resumed) == 1, f"expected exactly one 'resumed saved book' log line; got {resumed}"
+    assert "2.00%" in resumed[0], (
+        f"drawdown must appear as a percentage (e.g. '2.00%'); got: {resumed[0]!r}"
+    )
