@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """G5 gate check: compare testnet positions vs risk_state.json.
 
+Loads HL_TESTNET_PRIVATE_KEY automatically from .env in the repo root
+(via python-dotenv). Never pass the key on the command line.
+
 Usage:
-    HL_TESTNET_PRIVATE_KEY=0x... python scripts/reconcile.py --runtime /path/to/runtime
+    uv run --extra live python scripts/reconcile.py --runtime runtime/live_paper
 
 Exits 0 if positions reconcile (no diffs above tolerance).
 Exits 1 on any diff, missing file, or error.

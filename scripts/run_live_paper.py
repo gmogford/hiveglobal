@@ -7,10 +7,10 @@ Fires candle-close every pcfg.candle_ms milliseconds aligned to wall-clock bound
 Handles SIGINT / SIGTERM cleanly: stops feed, drains queue, exits.
 
 Usage:
-    python scripts/run_live_paper.py --equity 10000 --runtime runtime/live_paper
+    uv run --extra live python scripts/run_live_paper.py --equity 10000 --runtime runtime/live_paper
 
 HL_TESTNET_PRIVATE_KEY is NOT required here (market data is public).
-It is only needed for scripts/reconcile.py.
+It is only needed for scripts/reconcile.py, which loads it from .env automatically.
 """
 import argparse
 import logging
