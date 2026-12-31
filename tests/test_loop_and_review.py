@@ -37,8 +37,9 @@ def test_end_to_end_paper_loop_logs_every_decision(tmp_path):
     kinds = {r["kind"] for r in recs}
     assert {"decision", "jev_call", "mark"} <= kinds
     assert sum(1 for r in recs if r["kind"] == "decision") == len(ds)
-    assert any(d.verdict == Verdict.FIRE for d in ds)                 # SOL/HYPE/AAVE longs allowed
-    assert all(d.verdict != Verdict.FIRE for d in ds if d.symbol == "ENA")  # ENA long forbidden in code
+    assert any(d.verdict == Verdict.FIRE for d in ds)                 # BTC/SOL longs allowed
+    # both finalists allow long and short — no direction-restricted symbol in this universe
+    assert all(d.symbol in {"BTC", "SOL"} for d in ds)
     rej = [r for r in recs if r["kind"] == "decision" and r["decision"]["verdict"] == "reject"]
     assert rej and all(r["decision"]["reasons"] for r in rej)          # every rejection has a reason
     # risk never exceeded: gross <= 30% after every fill

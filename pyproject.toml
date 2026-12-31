@@ -8,5 +8,8 @@ dependencies = []  # core is stdlib-only on purpose: fewer moving parts in the h
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 
+[tool.setuptools.packages.find]
+include = ["hive_trader*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

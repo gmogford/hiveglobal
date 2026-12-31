@@ -28,40 +28,18 @@ def _ts(y: int, m: int, d: int) -> int:
 
 FINALISTS: tuple[Finalist, ...] = (
     Finalist(
-        symbol="HYPE",
-        venue_symbol="HYPE-PERP",
+        symbol="BTC",
+        venue_symbol="BTC",          # Hyperliquid coin identifier (no -PERP suffix)
         allowed_directions=("long", "short"),
-        context=("Perp DEX token; ~97% of protocol fees buy back HYPE. Large locked supply "
-                 "(~77% not circulating). Tends to lead on risk-on days and gap down on "
-                 "liquidation cascades."),
-        max_position_frac=0.08,
-    ),
-    Finalist(
-        symbol="AAVE",
-        venue_symbol="AAVE-PERP",
-        allowed_directions=("long", "short"),
-        context=("Lending protocol; since 2026-06-27 protocol revenue auto-buys AAVE. "
-                 "Revenue tracks borrow demand, which falls when funding and leverage fall."),
-        max_position_frac=0.08,
+        context=("Global benchmark; spot ETFs live Jan 2024; fixed 21M supply; "
+                 "highest liquidity on Hyperliquid perps. High-beta to macro risk."),
     ),
     Finalist(
         symbol="SOL",
-        venue_symbol="SOL-PERP",
+        venue_symbol="SOL",          # Hyperliquid coin identifier
         allowed_directions=("long", "short"),
         context=("L1; spot ETFs live; Alpenglow consensus upgrade targeted around Oct 2026 "
                  "(date not confirmed). High beta to BTC."),
-    ),
-    Finalist(
-        symbol="ENA",
-        venue_symbol="ENA-PERP",
-        # Event-driven: ~14% of circulating supply becomes transferable 2026-10-05 and the
-        # fee-switch buyback is dormant until USDe >= $7.5B (was ~$4B). Long side disabled.
-        allowed_directions=("short",),
-        context=("Synthetic-dollar protocol token. Large investor unlock 2026-10-05; buybacks "
-                 "inactive until USDe supply roughly doubles. Squeeze-prone when funding flips negative."),
-        # no new entries 12h either side of 2026-10-05 00:00Z (exact unlock time unconfirmed): gap risk, not edge
-        blackouts=((_ts(2026, 10, 4) + DAY // 2, _ts(2026, 10, 5) + DAY // 2),),
-        max_position_frac=0.05,
     ),
 )
 

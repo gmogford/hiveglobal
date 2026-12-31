@@ -1,3 +1,7 @@
+> **SHELVED — 2026-12-30:** Universe narrowed to BTC + SOL for G5 live-feed wiring.
+> HYPE, AAVE, and ENA entries below are preserved for reference.
+> Re-evaluate these names before G6; their research may be stale (last updated 2026-09-24).
+
 # Candidate setups → finalists (as of 2026-09-24)
 
 Labels: **[CONFIRMED]** = a primary/governance fact reported by ≥1 named outlet; **[REPORTED]** = a single

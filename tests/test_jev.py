@@ -15,11 +15,11 @@ def test_questions_one_request_all_finalists_wire_types():
 
 
 def test_parse_wire_response_roundtrip():
-    snaps = {"SOL": {"ret_bps": {"1h": 80}, "cvd": {"1h": 0.3}}, "HYPE": {"ret_bps": {"1h": -80}, "cvd": {"1h": -0.3}}}
+    snaps = {"SOL": {"ret_bps": {"1h": 80}, "cvd": {"1h": 0.3}}, "BTC": {"ret_bps": {"1h": -80}, "cvd": {"1h": -0.3}}}
     raw = MockJev().raw_response(snaps)
     out = parse_answers(raw, FINALISTS, 123.0)
-    assert set(out) == {"SOL", "HYPE"}
-    assert out["SOL"].direction == "long" and out["HYPE"].direction == "short"
+    assert set(out) == {"SOL", "BTC"}
+    assert out["SOL"].direction == "long" and out["BTC"].direction == "short"
     assert out["SOL"].setup_quality == 2 and out["SOL"].latency_ms == 123.0
     assert 0 <= out["SOL"].toxic_flow_p <= 1
 

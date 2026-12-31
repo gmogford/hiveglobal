@@ -9,7 +9,15 @@ from hive_trader.types import Verdict
 
 from helpers import answer, risk, snap
 
-SOL, ENA = BY_SYMBOL["SOL"], BY_SYMBOL["ENA"]
+from hive_trader.finalists import Finalist
+
+SOL = BY_SYMBOL["SOL"]
+# Test-local finalists for direction-restriction and blackout tests (ENA shelved from universe)
+_SHORT_ONLY = Finalist(symbol="TST", venue_symbol="TST", allowed_directions=("short",), context="test")
+_WITH_BLACKOUT = Finalist(
+    symbol="TST2", venue_symbol="TST2", allowed_directions=("long", "short"), context="test",
+    blackouts=((1_000_000_000_000, 2_000_000_000_000),),
+)
 
 
 def mk(**cal):
@@ -79,14 +87,15 @@ def test_model_cannot_relax_code_risk_state(tmp_path):
 
 
 def test_direction_permission_is_code_enforced(tmp_path):
-    d = mk().decide(snap(symbol="ENA", mid=0.17), answer(symbol="ENA", direction="long"), ENA, risk(tmp_path), 10_000)
+    # _SHORT_ONLY only allows "short"; a "long" direction must be rejected by code
+    d = mk().decide(snap(symbol="TST", mid=0.17), answer(symbol="TST", direction="long"), _SHORT_ONLY, risk(tmp_path), 10_000)
     assert any("not allowed" in x for x in d.reasons)
 
 
 def test_blackout_window(tmp_path):
-    start, _ = ENA.blackouts[0]
-    d = mk().decide(snap(symbol="ENA", as_of=start + 1, mid=0.17), answer(symbol="ENA", direction="short"), ENA,
-                    risk(tmp_path), start + 1)
+    start, _ = _WITH_BLACKOUT.blackouts[0]
+    d = mk().decide(snap(symbol="TST2", as_of=start + 1, mid=0.17), answer(symbol="TST2", direction="short"),
+                    _WITH_BLACKOUT, risk(tmp_path), start + 1)
     assert "catalyst_blackout" in d.reasons
 
 
