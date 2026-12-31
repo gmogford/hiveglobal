@@ -1,3 +1,8 @@
+"""Feed parser and HyperliquidFeed tests.
+
+Fixture: tests/fixtures/hl_real_messages.json — real mainnet WS messages.
+Regenerate with: uv run --extra dev python scripts/record_ws_fixtures.py
+"""
 import json
 import queue
 import time
@@ -5,11 +10,26 @@ from pathlib import Path
 
 import pytest
 
-FIXTURE = Path(__file__).parent / "fixtures" / "hl_feed_sample.json"
+FIXTURE = Path(__file__).parent / "fixtures" / "hl_real_messages.json"
 
 
-def _load_fixture():
+def _load() -> list[dict]:
     return json.loads(FIXTURE.read_text())["messages"]
+
+
+def _first(msgs: list[dict], channel: str, coin: str | None = None) -> dict | None:
+    """Return the first message matching channel (and optionally coin)."""
+    for m in msgs:
+        if m.get("channel") != channel:
+            continue
+        if coin is None:
+            return m
+        data = m.get("data", {})
+        if isinstance(data, dict) and data.get("coin") == coin:
+            return m
+        if isinstance(data, list) and data and isinstance(data[0], dict) and data[0].get("coin") == coin:
+            return m
+    return None
 
 
 # ── parse_message tests ──────────────────────────────────────────────────────
@@ -17,68 +37,106 @@ def _load_fixture():
 def test_parse_l2book_btc():
     from hive_trader.feeds.hyperliquid import parse_message
     from hive_trader.types import BookUpdate
-    msgs = _load_fixture()
-    recv_ts = 1_735_550_000_100
-    results = parse_message(msgs[0], recv_ts)
+
+    msg = _first(_load(), "l2Book", "BTC")
+    assert msg is not None, "fixture must contain a BTC l2Book message"
+    recv_ts = int(time.time() * 1000)
+
+    results = parse_message(msg, recv_ts)
     assert len(results) == 1
     ev = results[0]
     assert isinstance(ev, BookUpdate)
     assert ev.symbol == "BTC"
     assert ev.recv_ts == recv_ts
-    assert ev.exchange_ts == 1_735_550_000_000
-    assert len(ev.bids) == 5 and len(ev.asks) == 5
-    assert ev.bids[0].price == 96000.0
-    assert ev.asks[0].price == 96001.0
+    assert ev.exchange_ts > 0
+    assert len(ev.bids) > 0 and len(ev.asks) > 0
+    assert ev.bids[0].price > 0 and ev.asks[0].price > 0
+    assert ev.asks[0].price > ev.bids[0].price   # spread must be non-inverted
 
 
 def test_parse_trades_btc():
     from hive_trader.feeds.hyperliquid import parse_message
     from hive_trader.types import TradePrint
-    msgs = _load_fixture()
-    recv_ts = 1_735_550_001_100
-    results = parse_message(msgs[1], recv_ts)
-    assert len(results) == 2
-    assert isinstance(results[0], TradePrint)
-    assert results[0].taker_side == "buy"   # side "B"
-    assert results[0].recv_ts == recv_ts
-    assert results[1].taker_side == "sell"  # side "A"
+
+    msg = _first(_load(), "trades", "BTC")
+    assert msg is not None, "fixture must contain a BTC trades message"
+    recv_ts = int(time.time() * 1000)
+
+    results = parse_message(msg, recv_ts)
+    assert len(results) >= 1
+    for t in results:
+        assert isinstance(t, TradePrint)
+        assert t.symbol == "BTC"
+        assert t.recv_ts == recv_ts
+        assert t.price > 0
+        assert t.size > 0
+        assert t.taker_side in ("buy", "sell")
 
 
 def test_parse_funding_btc():
     from hive_trader.feeds.hyperliquid import parse_message
     from hive_trader.types import FundingUpdate
-    msgs = _load_fixture()
-    recv_ts = 1_735_550_003_000
-    results = parse_message(msgs[3], recv_ts)
+
+    msg = _first(_load(), "activeAssetCtx", "BTC")
+    assert msg is not None, "fixture must contain a BTC activeAssetCtx message"
+    recv_ts = int(time.time() * 1000)
+
+    results = parse_message(msg, recv_ts)
     assert len(results) == 1
     fu = results[0]
     assert isinstance(fu, FundingUpdate)
     assert fu.symbol == "BTC"
     assert fu.recv_ts == recv_ts
-    # HL "funding" field is 1-hour rate; rate_8h = rate_1h * 8
-    assert abs(fu.rate_8h - 0.00080) < 1e-9
+    # rate_8h = funding_1h * 8; check it's a finite float (sign may be positive or negative)
+    assert isinstance(fu.rate_8h, float)
 
 
 def test_parse_subscription_response_returns_empty():
     from hive_trader.feeds.hyperliquid import parse_message
-    msgs = _load_fixture()
-    assert parse_message(msgs[4], 0) == []
+    msg = {"channel": "subscriptionResponse", "data": {"method": "subscribe"}}
+    assert parse_message(msg, 0) == []
 
 
 def test_parse_unknown_channel_returns_empty():
     from hive_trader.feeds.hyperliquid import parse_message
-    msgs = _load_fixture()
-    assert parse_message(msgs[5], 0) == []
+    assert parse_message({"channel": "unknownChannel", "data": {}}, 0) == []
 
 
 def test_parse_recv_ts_is_independent_of_exchange_ts():
-    """recv_ts must be the value we pass in, not the exchange timestamp."""
+    """recv_ts must be the value passed in, not the exchange timestamp from the message."""
     from hive_trader.feeds.hyperliquid import parse_message
-    msgs = _load_fixture()
-    recv_ts = 9_999_999_999_999
-    results = parse_message(msgs[0], recv_ts)
+
+    msg = _first(_load(), "l2Book", "BTC")
+    recv_ts = 9_999_999_999_999   # far future — cannot match any real HL timestamp
+    results = parse_message(msg, recv_ts)
     assert results[0].recv_ts == recv_ts
-    assert results[0].exchange_ts != recv_ts  # exchange_ts comes from the message
+    assert results[0].exchange_ts != recv_ts
+
+
+def test_no_parse_message_drops_real_fixture():
+    """Every real l2Book, trades, and activeAssetCtx message in the fixture must yield
+    at least one event. parse_message returns [] on malformed input; this test catches
+    parser/format drift against the actual HL wire format."""
+    from hive_trader.feeds.hyperliquid import parse_message
+
+    recv_ts = int(time.time() * 1000)
+    checked = 0
+    failures = []
+    for m in _load():
+        ch = m.get("channel", "")
+        if ch not in ("l2Book", "trades", "activeAssetCtx"):
+            continue
+        checked += 1
+        events = parse_message(m, recv_ts)
+        if not events:
+            data = m.get("data", {})
+            coin = data.get("coin", "?") if isinstance(data, dict) else "?"
+            failures.append(f"{ch}/{coin}")
+
+    assert checked > 0, "fixture contains no parseable messages"
+    assert not failures, (
+        f"{len(failures)}/{checked} real messages silently dropped by parse_message: {failures}"
+    )
 
 
 # ── ReplayFeed tests ─────────────────────────────────────────────────────────

@@ -44,8 +44,9 @@ def _parse_l2book(data: dict, recv_ts: int) -> list:
     levels = data.get("levels", [[], []])
     raw_bids = levels[0] if len(levels) > 0 else []
     raw_asks = levels[1] if len(levels) > 1 else []
-    bids = tuple(BookLevel(float(p), float(s)) for p, s in raw_bids)
-    asks = tuple(BookLevel(float(p), float(s)) for p, s in raw_asks)
+    # HL sends each level as {"px": str, "sz": str, "n": int}
+    bids = tuple(BookLevel(float(lvl["px"]), float(lvl["sz"])) for lvl in raw_bids)
+    asks = tuple(BookLevel(float(lvl["px"]), float(lvl["sz"])) for lvl in raw_asks)
     return [BookUpdate(symbol=coin, exchange_ts=exc_ts, recv_ts=recv_ts, bids=bids, asks=asks)]
 
 
