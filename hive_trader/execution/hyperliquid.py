@@ -13,9 +13,10 @@ import time
 import urllib.request
 import urllib.error
 
+import msgpack
 from eth_account import Account
 from eth_account.messages import encode_typed_data
-from eth_hash.auto import keccak
+from eth_utils import keccak, to_hex
 
 from ..types import BookUpdate, Fill, Order
 
@@ -96,15 +97,18 @@ class HyperliquidTestnetVenue:
         except Exception as exc:
             logger.warning("failed to fetch asset metadata: %s: %s", type(exc).__name__, exc)
 
-    def _sign_action(self, action: dict, nonce: int) -> str:
+    def _sign_action(self, action: dict, nonce: int) -> dict:
         """Sign an action using EIP-712 (HL testnet signing domain).
 
         Uses the Agent type per HL's signing spec. source="b" means testnet.
+        Encoding matches the official SDK: msgpack(action) + nonce_8bytes + 0x00 (no vault).
         Verify chainId and domain fields against current HL testnet API docs before G6.
         """
-        action_bytes = json.dumps(action, sort_keys=True, separators=(",", ":")).encode()
-        # keccak256 matches what the HL exchange computes; SHA-256 would fail signature verification
-        connection_id = keccak(action_bytes + nonce.to_bytes(8, "big"))
+        # SDK encoding: msgpack(action) + nonce (8 big-endian bytes) + 0x00 (vault_address=None)
+        data = msgpack.packb(action)
+        data += nonce.to_bytes(8, "big")
+        data += b"\x00"
+        connection_id = keccak(data)
 
         typed_data = {
             "domain": {
@@ -132,7 +136,7 @@ class HyperliquidTestnetVenue:
             },
         }
         signed = self._account.sign_message(encode_typed_data(full_message=typed_data))
-        return "0x" + signed.signature.hex()
+        return {"r": to_hex(signed.r), "s": to_hex(signed.s), "v": signed.v}
 
     def _parse_fills(self, response: dict, order: Order, nonce: int) -> list[Fill]:
         statuses = (response.get("response", {})

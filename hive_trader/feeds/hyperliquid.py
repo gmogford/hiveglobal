@@ -93,8 +93,8 @@ import time as _time
 
 from .base import QUEUE_MAX
 
-TESTNET_WS = "wss://api.hyperliquid-testnet.xyz/ws"
-# MAINNET_WS = "wss://api.hyperliquid.xyz/ws"  # defined for reference; never used
+MAINNET_WS = "wss://api.hyperliquid.xyz/ws"   # public read-only; no key required
+TESTNET_WS = "wss://api.hyperliquid-testnet.xyz/ws"  # override for testnet data
 
 _RECONNECT_BASE_S = 1.0
 _RECONNECT_MAX_S = 60.0
@@ -114,7 +114,7 @@ class HyperliquidFeed:
         self,
         symbols: list,
         context_symbols: list | None = None,
-        ws_url: str = TESTNET_WS,
+        ws_url: str = MAINNET_WS,
         queue_max: int = QUEUE_MAX,
     ) -> None:
         if not _WEBSOCKETS_AVAILABLE:

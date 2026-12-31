@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Live-data paper trading runner.
 
-Connects to Hyperliquid testnet WebSocket (public — no key required for market data).
+Connects to Hyperliquid MAINNET public WebSocket (read-only, no key required).
+Market data reflects real BTC/SOL prices; orders are never sent anywhere (paper mode).
 Runs TradingLoop in paper mode: PaperVenue, MockJev unless --jev=live is specified.
 Fires candle-close every pcfg.candle_ms milliseconds aligned to wall-clock boundaries.
 Handles SIGINT / SIGTERM cleanly: stops feed, drains queue, exits.
@@ -47,10 +48,10 @@ def main() -> None:
     runtime = Path(args.runtime)
 
     from hive_trader.app import build_loop
-    from hive_trader.feeds.hyperliquid import TESTNET_WS, HyperliquidFeed
+    from hive_trader.feeds.hyperliquid import MAINNET_WS, HyperliquidFeed
     from hive_trader.finalists import FINALISTS
 
-    ws_url = args.ws_url or TESTNET_WS
+    ws_url = args.ws_url or MAINNET_WS
     traded_symbols = [f.venue_symbol for f in FINALISTS]
     context_symbols = ["ETH"]
 

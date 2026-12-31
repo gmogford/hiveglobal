@@ -10,11 +10,14 @@ dev = [
     "pytest>=8",
     "websockets>=12",
     "eth-account>=0.11",
+    "msgpack>=1.0",
+    "hyperliquid-python-sdk",
 ]
 live = [
     "websockets>=12",
     "eth-account>=0.11",
     "python-dotenv>=1.0",
+    "msgpack>=1.0",
 ]
 
 [tool.setuptools.packages.find]

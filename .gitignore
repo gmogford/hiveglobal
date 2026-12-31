@@ -6,3 +6,5 @@ runtime/
 .env
 .agenkit/memory/codemap.json
 .agenkit/memory/manifest.json
+.claude/settings.local.json
+agenkit.lock.json

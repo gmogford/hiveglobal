@@ -99,3 +99,48 @@ def test_fetch_positions_parses_response():
         positions = venue.fetch_positions()
     assert abs(positions["BTC"] - 0.05) < 1e-9
     assert abs(positions["SOL"] - (-2.0)) < 1e-9
+
+
+# ── Known-answer signing test ─────────────────────────────────────────────────
+
+def test_sign_action_matches_hyperliquid_sdk():
+    """Known-answer: _sign_action must produce a byte-for-byte identical signature to the
+    official hyperliquid-python-sdk. Covers: msgpack encoding, keccak256 connection_id,
+    b'\\x00' vault flag, and {r,s,v} format. Any drift breaks testnet order submission."""
+    from eth_account import Account
+    from hyperliquid.utils.signing import sign_l1_action
+    from hive_trader.execution.hyperliquid import HyperliquidTestnetVenue
+
+    # Fixed test key — Hardhat/Foundry default, public, never holds real funds
+    TEST_KEY = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
+    NONCE = 1_735_550_000_000
+
+    action = {
+        "type": "order",
+        "orders": [{"a": 0, "b": True, "p": "96100.0", "s": "0.001",
+                    "r": False, "t": {"limit": {"tif": "Ioc"}}}],
+        "grouping": "na",
+    }
+
+    # SDK reference signature: vault_address=None, expires_after=None, testnet (is_mainnet=False)
+    wallet = Account.from_key(TEST_KEY)
+    sdk_sig = sign_l1_action(wallet, action, None, NONCE, None, is_mainnet=False)
+
+    # Our implementation
+    with patch.object(HyperliquidTestnetVenue, "_fetch_asset_meta"):
+        venue = HyperliquidTestnetVenue(TEST_KEY)
+    our_sig = venue._sign_action(action, NONCE)
+
+    assert our_sig["r"] == sdk_sig["r"], f"r mismatch: {our_sig['r']} != {sdk_sig['r']}"
+    assert our_sig["s"] == sdk_sig["s"], f"s mismatch: {our_sig['s']} != {sdk_sig['s']}"
+    assert our_sig["v"] == sdk_sig["v"], f"v mismatch: {our_sig['v']} != {sdk_sig['v']}"
+
+
+def test_sign_action_uses_testnet_source_not_mainnet():
+    """source='b' (testnet) must be present and 'a' (mainnet) must not appear in _sign_action.
+    Covered by the known-answer test via signature comparison; this makes the invariant explicit."""
+    import inspect
+    from hive_trader.execution.hyperliquid import HyperliquidTestnetVenue
+    src = inspect.getsource(HyperliquidTestnetVenue._sign_action)
+    assert '"source": "b"' in src, "testnet source 'b' missing from _sign_action"
+    assert '"source": "a"' not in src, "mainnet source 'a' found in _sign_action"
