@@ -97,3 +97,20 @@ def test_trip_failure_is_reported(monkeypatch, runtime):
     _button(at, "Confirm trip").click().run()
     assert "TRIP FAILED" in at.sidebar.error[0].value
     assert _tripped(runtime) is False
+
+
+def _traces(at):
+    return [t for c in at.get("plotly_chart") for t in json.loads(c.proto.spec)["data"]]
+
+
+def test_first_candle_is_visible(monkeypatch, runtime):
+    """A line needs two points, so a lone first candle must be drawn as a marker."""
+    p = runtime / "ledger.jsonl"
+    p.write_text("\n".join(p.read_text().splitlines()[:2]) + "\n")  # one BTC and one SOL mark
+    lines = [t for t in _traces(_run(monkeypatch, runtime)) if t["name"] in ("Equity", "Mid")]
+    assert [t["mode"] for t in lines] == ["lines+markers"] * 3
+
+
+def test_current_equity_label_is_not_clipped(monkeypatch, runtime):
+    current = next(t for t in _traces(_run(monkeypatch, runtime)) if t["name"] == "Current")
+    assert current["cliponaxis"] is False

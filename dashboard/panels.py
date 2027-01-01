@@ -37,6 +37,10 @@ def _figure(height: int = 320, **layout) -> go.Figure:
     return fig
 
 
+def _line_mode(points: list) -> str:
+    return "lines" if len(points) > 1 else "lines+markers"  # a lone point draws no line
+
+
 def _reference_line(fig: go.Figure, y: float, name: str) -> None:
     fig.add_hline(y=y, line=dict(color=MUTED, width=1.5, dash="dash"),
                   annotation_text=f"{name}: {y:,.2f}", annotation_position="top left")
@@ -84,11 +88,11 @@ def panel_equity_curve(runtime: Path, limits: dict) -> None:
     now_ts, now_eq = readers.current_equity(rs, readers.read_status(runtime))
 
     fig = _figure(showlegend=False, yaxis_tickformat=",.0f", xaxis_title="UTC")
-    fig.add_trace(go.Scatter(x=_time([t for t, _ in points]), y=[e for _, e in points], mode="lines",
+    fig.add_trace(go.Scatter(x=_time([t for t, _ in points]), y=[e for _, e in points], mode=_line_mode(points),
                              name="Equity", line=dict(color=LINE, width=2),
                              hovertemplate="%{x|%d %b %H:%M} UTC<br>%{y:,.2f}<extra></extra>"))
     fig.add_trace(go.Scatter(x=[_time(now_ts)], y=[now_eq], mode="markers+text", name="Current",
-                             text=[f"{now_eq:,.2f}"], textposition="top left",
+                             text=[f"{now_eq:,.2f}"], textposition="top center", cliponaxis=False,
                              marker=dict(color=LINE, size=10),
                              hovertemplate="Current: %{y:,.2f}<extra></extra>"))
     _reference_line(fig, rs["day_start_equity"] * (1 - limits["risk"]["max_daily_loss"]),
@@ -108,7 +112,7 @@ def panel_price_chart(runtime: Path, symbol: str) -> None:
         return
     fills = [f for f in readers.fill_markers(records) if f["symbol"] == symbol]
     fig = _figure(yaxis_tickformat=",.10~g", xaxis_title="UTC")
-    fig.add_trace(go.Scatter(x=_time([r["ts"] for r in marks]), y=[r["mid"] for r in marks], mode="lines",
+    fig.add_trace(go.Scatter(x=_time([r["ts"] for r in marks]), y=[r["mid"] for r in marks], mode=_line_mode(marks),
                              name="Mid", line=dict(color=LINE, width=2),
                              hovertemplate="%{x|%d %b %H:%M} UTC<br>%{y:,.2f}<extra></extra>"))
     groups = (
