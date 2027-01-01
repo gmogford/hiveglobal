@@ -1,0 +1,37 @@
+{
+  "status": "PENDING_REVIEW",
+  "date": "2027-01-01",
+  "changes": [],
+  "evidence": {
+    "n_scored": 187,
+    "n_independent": 16,
+    "brier_skill_raw": 0.041,
+    "brier_skill_independent": 0.038,
+    "reliability_raw": [
+      {
+        "bin": "0.2-0.3",
+        "n": 40,
+        "mean_p": 0.26,
+        "freq": 0.31
+      },
+      {
+        "bin": "0.4-0.5",
+        "n": 42,
+        "mean_p": 0.46,
+        "freq": 0.52
+      },
+      {
+        "bin": "0.5-0.6",
+        "n": 42,
+        "mean_p": 0.54,
+        "freq": 0.48
+      },
+      {
+        "bin": "0.7-0.8",
+        "n": 40,
+        "mean_p": 0.74,
+        "freq": 0.69
+      }
+    ]
+  }
+}

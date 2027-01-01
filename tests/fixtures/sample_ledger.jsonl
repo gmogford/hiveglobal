@@ -1,0 +1,28 @@
+{"kind":"mark","mid":50000.0,"symbol":"BTC","ts":1798757400000}
+{"kind":"mark","mid":100.0,"symbol":"SOL","ts":1798757400000}
+{"kind":"jev_call","meta":{"latency_ms":1.0,"model":"mock-jev"},"n_answers":2,"ts":1798757400000,"wall_ms":0.2}
+{"answer":{"direction":"long","direction_probs":{"long":0.73,"neutral":0.0,"short":0.27}},"decision":{"as_of":1798757400000,"direction":"long","kelly_full":null,"notional":0.0,"p_calibrated":0.73,"p_raw":0.73,"reasons":["p_cal 0.730 <= 0.8","no_vol_estimate"],"size_frac":0.0,"stop_px":null,"symbol":"BTC","take_px":null,"verdict":"reject"},"kind":"decision","snapshot":{"mid":50000.0},"ts":1798757400000}
+{"answer":{"direction":"long","direction_probs":{"long":0.61,"neutral":0.0,"short":0.39}},"decision":{"as_of":1798757400000,"direction":"long","kelly_full":null,"notional":0.0,"p_calibrated":0.61,"p_raw":0.61,"reasons":["p_cal 0.610 <= 0.8"],"size_frac":0.0,"stop_px":null,"symbol":"SOL","take_px":null,"verdict":"reject"},"kind":"decision","snapshot":{"mid":100.0},"ts":1798757400000}
+{"kind":"mark","mid":50100.0,"symbol":"BTC","ts":1798757700000}
+{"kind":"mark","mid":100.0,"symbol":"SOL","ts":1798757700000}
+{"kind":"jev_call","meta":{"latency_ms":1.0,"model":"mock-jev"},"n_answers":2,"ts":1798757700000,"wall_ms":0.2}
+{"answer":{"direction":"long","direction_probs":{"long":0.86,"neutral":0.0,"short":0.14}},"decision":{"as_of":1798757700000,"direction":"long","kelly_full":null,"notional":0.0,"p_calibrated":0.86,"p_raw":0.86,"reasons":[],"size_frac":0.0,"stop_px":49500.0,"symbol":"BTC","take_px":51000.0,"verdict":"fire"},"kind":"decision","snapshot":{"mid":50100.0},"ts":1798757700000}
+{"answer":{"direction":"short","direction_probs":{"long":0.45,"neutral":0.0,"short":0.55}},"decision":{"as_of":1798757700000,"direction":"short","kelly_full":null,"notional":0.0,"p_calibrated":0.55,"p_raw":0.55,"reasons":["p_cal 0.550 <= 0.8"],"size_frac":0.0,"stop_px":null,"symbol":"SOL","take_px":null,"verdict":"reject"},"kind":"decision","snapshot":{"mid":100.0},"ts":1798757700000}
+{"kind":"order","order":{"client_id":"e-BTC-1","created_ts":1798757700200,"limit_px":50100.0,"qty":0.02,"reason":"entry","reduce_only":false,"side":"buy","symbol":"BTC"},"ts":1798757700200}
+{"equity":9999.55,"fill":{"client_id":"e-BTC-1","fee":0.45,"px":50100.0,"qty":0.02,"side":"buy","slippage_bps":1.0,"symbol":"BTC","ts":1798757700200},"kind":"fill","ts":1798757700200}
+{"day_halted":false,"drawdown":4.5e-05,"equity":9999.55,"hwm":10000.0,"kind":"risk_state_restored","positions":{"BTC":0.02},"requested_equity":10000.0,"ts":1798757760000}
+{"kind":"mark","mid":50500.0,"symbol":"BTC","ts":1798758000000}
+{"kind":"mark","mid":99.0,"symbol":"SOL","ts":1798758000000}
+{"kind":"jev_call","meta":{"latency_ms":1.0,"model":"mock-jev"},"n_answers":2,"ts":1798758000000,"wall_ms":0.2}
+{"answer":{"direction":"long","direction_probs":{"long":0.9,"neutral":0.0,"short":0.1}},"decision":{"as_of":1798758000000,"direction":"long","kelly_full":null,"notional":0.0,"p_calibrated":0.9,"p_raw":0.9,"reasons":["already_positioned"],"size_frac":0.0,"stop_px":null,"symbol":"BTC","take_px":null,"verdict":"reject"},"kind":"decision","snapshot":{"mid":50500.0},"ts":1798758000000}
+{"answer":{"direction":"short","direction_probs":{"long":0.12,"neutral":0.0,"short":0.88}},"decision":{"as_of":1798758000000,"direction":"short","kelly_full":null,"notional":0.0,"p_calibrated":0.88,"p_raw":0.88,"reasons":[],"size_frac":0.0,"stop_px":101.0,"symbol":"SOL","take_px":96.0,"verdict":"fire"},"kind":"decision","snapshot":{"mid":99.0},"ts":1798758000000}
+{"kind":"order","order":{"client_id":"e-SOL-2","created_ts":1798758000200,"limit_px":99.0,"qty":5.0,"reason":"entry","reduce_only":false,"side":"sell","symbol":"SOL"},"ts":1798758000200}
+{"equity":10007.33,"fill":{"client_id":"e-SOL-2","fee":0.22,"px":99.0,"qty":5.0,"side":"sell","slippage_bps":1.0,"symbol":"SOL","ts":1798758000200},"kind":"fill","ts":1798758000200}
+{"kind":"order","order":{"client_id":"x-BTC-stop","created_ts":1798758090000,"limit_px":49500.0,"qty":0.02,"reason":"stop","reduce_only":true,"side":"sell","symbol":"BTC"},"ts":1798758090000}
+{"equity":9986.89,"fill":{"client_id":"x-BTC-stop","fee":0.44,"px":49500.0,"qty":0.02,"side":"sell","slippage_bps":1.0,"symbol":"BTC","ts":1798758090000},"kind":"fill","ts":1798758090000}
+{"kind":"risk_veto","order":{"client_id":"e-BTC-3","side":"buy","symbol":"BTC"},"reasons":["order rate limit"],"ts":1798758095000}
+{"kind":"mark","mid":49400.0,"symbol":"BTC","ts":1798758300000}
+{"kind":"mark","mid":98.0,"symbol":"SOL","ts":1798758300000}
+{"kind":"jev_call","meta":{"latency_ms":1.0,"model":"mock-jev"},"n_answers":2,"ts":1798758300000,"wall_ms":0.2}
+{"answer":{"direction":"long","direction_probs":{"long":0.5,"neutral":0.0,"short":0.5}},"decision":{"as_of":1798758300000,"direction":"long","kelly_full":null,"notional":0.0,"p_calibrated":0.5,"p_raw":0.5,"reasons":["jev_confidence 0.5 < 0.6"],"size_frac":0.0,"stop_px":null,"symbol":"BTC","take_px":null,"verdict":"escalate"},"kind":"decision","snapshot":{"mid":49400.0},"ts":1798758300000}
+{"answer":{"direction":"short","direction_probs":{"long":0.1,"neutral":0.0,"short":0.9}},"decision":{"as_of":1798758300000,"direction":"short","kelly_full":null,"notional":0.0,"p_calibrated":0.9,"p_raw":0.9,"reasons":["already_positioned"],"size_frac":0.0,"stop_px":null,"symbol":"SOL","take_px":null,"verdict":"reject"},"kind":"decision","snapshot":{"mid":98.0},"ts":1798758300000}

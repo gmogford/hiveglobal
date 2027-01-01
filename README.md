@@ -33,6 +33,7 @@ hive_trader/
   review/gate.py    bundle hash + human-signed lock; live evidence criteria
 config/limits.json  hard limits + thresholds (ceilings enforced in code)
 scripts/            run_paper, nightly_review, approve, clear_escalation, killswitch
+dashboard/          localhost monitoring; read-only except tripping the kill switch
 ```
 
 ## Run
@@ -42,4 +43,5 @@ python scripts/run_paper.py --hours 24 --skip-gate    # synthetic feed, MockJev 
 python scripts/nightly_review.py --date 2026-09-24    # report + proposal under runtime/reviews/
 python scripts/approve.py --mode paper --approver "<your name>" --evidence evidence.json   # G4
 TYPESAFE_AI_API_KEY=... python scripts/run_paper.py --jev typesafe                       # real Jev, paper fills
+uv run --extra dashboard streamlit run dashboard/app.py -- --runtime runtime/live_paper   # dashboard; run from the repo root
 ```
