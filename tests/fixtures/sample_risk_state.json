@@ -1,0 +1,30 @@
+{
+  "cash": 10481.89,
+  "hwm": 10010.0,
+  "day": 20819,
+  "day_halted": false,
+  "day_start_equity": 10000.0,
+  "fees_paid": 1.11,
+  "marks": {
+    "BTC": 49500.0,
+    "SOL": 98.9
+  },
+  "order_ts": [],
+  "positions": {
+    "BTC": {
+      "qty": 0.0,
+      "avg_px": 0.0,
+      "stop_px": null,
+      "take_px": null
+    },
+    "SOL": {
+      "qty": -5.0,
+      "avg_px": 99.0,
+      "stop_px": 101.0,
+      "take_px": 96.0
+    }
+  },
+  "start_equity": 10000.0,
+  "saved_at": 1798758090000,
+  "version": 1
+}

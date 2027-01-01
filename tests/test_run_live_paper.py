@@ -5,6 +5,7 @@ Verifies that the runner:
     --skip-gate is not passed
   - passes skip_gate=True to build_loop and logs a loud warning when --skip-gate is passed
 """
+import json
 import logging
 import sys
 from pathlib import Path
@@ -117,6 +118,30 @@ def test_heartbeat_logs_mid_prices_and_warns_on_zero_books(caplog):
     eth_warns = [r for r in caplog.records
                  if r.levelno >= logging.WARNING and "ETH" in r.getMessage()]
     assert len(eth_warns) == 0
+
+
+def test_heartbeat_writes_status_file(tmp_path):
+    runner = _load_runner()
+    now_ms = 1_000_000_000_000
+    path = tmp_path / "status.json"
+    runner._heartbeat(["BTC", "SOL"], ["BTC", "SOL", "ETH"], {"BTC": 142, "ETH": 23},
+                      {"BTC": 49556.5, "ETH": 2500.0}, {"BTC": now_ms - 850, "ETH": now_ms - 2000},
+                      now_ms, status_path=path)
+    assert json.loads(path.read_text()) == {
+        "ts_ms": now_ms, "mode": "paper", "symbols": {
+            "BTC": {"mid": 49556.5, "last_book_ts_ms": now_ms - 850, "books_60s": 142},
+            "SOL": {"mid": None, "last_book_ts_ms": None, "books_60s": 0},
+            "ETH": {"mid": 2500.0, "last_book_ts_ms": now_ms - 2000, "books_60s": 23}}}
+    assert [p.name for p in tmp_path.iterdir()] == ["status.json"]
+
+
+def test_heartbeat_survives_status_write_failure(tmp_path, caplog):
+    """An unwritable status file must not propagate: it would shut the trading loop down."""
+    runner = _load_runner()
+    with caplog.at_level(logging.WARNING, logger="run_live_paper"):
+        runner._heartbeat(["BTC"], ["BTC"], {"BTC": 1}, {"BTC": 1.0}, {"BTC": 1}, 2,
+                          status_path=tmp_path / "missing" / "status.json")
+    assert "status write failed" in caplog.text
 
 
 def test_runner_restored_book_log_format(tmp_path, monkeypatch, caplog):

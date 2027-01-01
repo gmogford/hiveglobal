@@ -14,7 +14,9 @@ HL_TESTNET_PRIVATE_KEY is NOT required here (market data is public).
 It is only needed for scripts/reconcile.py, which loads it from .env automatically.
 """
 import argparse
+import json
 import logging
+import os
 import signal
 import sys
 import threading
@@ -42,8 +44,12 @@ def _heartbeat(
     last_book_ts: dict,
     now_ms: int,
     interval_s: float = _HB_INTERVAL_S,
+    status_path: Path | None = None,
 ) -> None:
-    """Emit one heartbeat INFO line; WARNING for each traded symbol with zero book updates."""
+    """Emit one heartbeat INFO line; WARNING for each traded symbol with zero book updates.
+
+    With status_path, also write status.json for the dashboard.
+    """
     for sym in traded:
         if counts.get(sym, 0) == 0:
             logger.warning("heartbeat: %s — 0 book updates in the last %.0fs", sym, interval_s)
@@ -60,6 +66,16 @@ def _heartbeat(
         else:
             parts.append(f"{sym} books_60s={count}")
     logger.info("heartbeat: %s", "  |  ".join(parts))
+    if status_path is not None:
+        payload = {"ts_ms": now_ms, "mode": "paper", "symbols": {
+            sym: {"mid": last_mid.get(sym), "last_book_ts_ms": last_book_ts.get(sym),
+                  "books_60s": counts.get(sym, 0)} for sym in all_syms}}
+        try:
+            tmp = status_path.parent / ".status.tmp"
+            tmp.write_text(json.dumps(payload))
+            os.replace(tmp, status_path)
+        except OSError:  # monitoring must never stop the trading loop
+            logger.warning("status write failed", exc_info=True)
 
 
 def _align_to_next_candle(candle_ms: int) -> float:
@@ -178,7 +194,7 @@ def main() -> None:
             now = time.time()
             if now >= _next_hb:
                 _heartbeat(traded_symbols, _all_syms, _hb_counts, _hb_mid, _hb_book_ts,
-                           int(now * 1000))
+                           int(now * 1000), status_path=runtime / "status.json")
                 for sym in list(_hb_counts):
                     _hb_counts[sym] = 0
                 _next_hb = now + _HB_INTERVAL_S

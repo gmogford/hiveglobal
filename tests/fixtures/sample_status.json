@@ -1,0 +1,21 @@
+{
+  "ts_ms": 1798758330000,
+  "mode": "paper",
+  "symbols": {
+    "BTC": {
+      "mid": 49410.0,
+      "last_book_ts_ms": 1798758329600,
+      "books_60s": 142
+    },
+    "SOL": {
+      "mid": 97.5,
+      "last_book_ts_ms": 1798758329100,
+      "books_60s": 89
+    },
+    "ETH": {
+      "mid": null,
+      "last_book_ts_ms": null,
+      "books_60s": 0
+    }
+  }
+}
